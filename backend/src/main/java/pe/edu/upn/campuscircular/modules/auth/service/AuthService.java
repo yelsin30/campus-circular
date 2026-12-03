@@ -7,6 +7,8 @@ import java.util.Locale;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
@@ -38,11 +40,14 @@ public class AuthService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final long TOKEN_TTL_MINUTES = 15;
 
+    private static final String DEFAULT_MAIL_FROM = "no-reply@upn.pe";
+
     private final UsuarioRepository usuarioRepository;
     private final TokenVerificacionRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JavaMailSender mailSender;
     private final JwtService jwtService;
+    private final String mailFrom;
 
     public AuthService(
             UsuarioRepository usuarioRepository,
@@ -50,11 +55,29 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JavaMailSender mailSender,
             JwtService jwtService) {
+        this(
+            usuarioRepository,
+            tokenRepository,
+            passwordEncoder,
+            mailSender,
+            jwtService,
+            DEFAULT_MAIL_FROM);
+    }
+
+    @Autowired
+    public AuthService(
+            UsuarioRepository usuarioRepository,
+            TokenVerificacionRepository tokenRepository,
+            PasswordEncoder passwordEncoder,
+            JavaMailSender mailSender,
+            JwtService jwtService,
+            @Value("${app.mail.from:no-reply@upn.pe}") String mailFrom) {
         this.usuarioRepository = usuarioRepository;
         this.tokenRepository = tokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.mailSender = mailSender;
         this.jwtService = jwtService;
+        this.mailFrom = (mailFrom != null && !mailFrom.isBlank()) ? mailFrom.trim() : DEFAULT_MAIL_FROM;
     }
 
     @Transactional
@@ -123,7 +146,7 @@ public class AuthService {
         tokenRepository.save(tokenVerificacion);
 
         SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom("no-reply@upn.pe");
+        message.setFrom(mailFrom);
         message.setTo(usuario.getCorreoInstitucional());
         message.setSubject("Verifica tu cuenta de Campus Circular");
         message.setText("Tu código de verificación es " + token

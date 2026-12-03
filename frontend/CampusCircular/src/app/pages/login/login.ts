@@ -4,6 +4,7 @@ import { afterNextRender, Component, DestroyRef, inject, PLATFORM_ID, signal } f
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { catchError, finalize, of, switchMap } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../data/auth.service';
 import { AuthBrand } from './auth-brand/auth-brand';
 
@@ -352,7 +353,7 @@ export class LoginPage {
       );
     }
     if (err.status === 0) {
-      return 'No se pudo conectar con el servidor (http://localhost:8080). Verifica que el backend esté en ejecución.';
+      return `No se pudo conectar con el servidor (${environment.apiUrl}). Verifica que el backend esté en ejecución.`;
     }
     return backendMessage || 'Ocurrió un error inesperado al procesar la solicitud.';
   }

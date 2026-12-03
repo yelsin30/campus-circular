@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -59,6 +60,8 @@ public class TransactionService {
     private static final long OTP_TTL_MINUTES = 15;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
+    private static final String DEFAULT_MAIL_FROM = "no-reply@upn.pe";
+
     private final TransaccionRepository transaccionRepository;
     private final OfertaTruequeRepository ofertaTruequeRepository;
     private final PublicacionRepository publicacionRepository;
@@ -68,6 +71,7 @@ public class TransactionService {
     private final JavaMailSender mailSender;
     private final ImpactMetricsService impactMetricsService;
     private final MensajeTransaccionRepository mensajeTransaccionRepository;
+    private final String mailFrom;
 
     public TransactionService(
             TransaccionRepository transaccionRepository,
@@ -127,7 +131,6 @@ public class TransactionService {
             null);
     }
 
-    @Autowired
     public TransactionService(
             TransaccionRepository transaccionRepository,
             OfertaTruequeRepository ofertaTruequeRepository,
@@ -138,6 +141,31 @@ public class TransactionService {
             JavaMailSender mailSender,
             ImpactMetricsService impactMetricsService,
             MensajeTransaccionRepository mensajeTransaccionRepository) {
+        this(
+            transaccionRepository,
+            ofertaTruequeRepository,
+            publicacionRepository,
+            usuarioRepository,
+            calificacionRepository,
+            passwordEncoder,
+            mailSender,
+            impactMetricsService,
+            mensajeTransaccionRepository,
+            DEFAULT_MAIL_FROM);
+    }
+
+    @Autowired
+    public TransactionService(
+            TransaccionRepository transaccionRepository,
+            OfertaTruequeRepository ofertaTruequeRepository,
+            PublicacionRepository publicacionRepository,
+            UsuarioRepository usuarioRepository,
+            CalificacionRepository calificacionRepository,
+            PasswordEncoder passwordEncoder,
+            JavaMailSender mailSender,
+            ImpactMetricsService impactMetricsService,
+            MensajeTransaccionRepository mensajeTransaccionRepository,
+            @Value("${app.mail.from:no-reply@upn.pe}") String mailFrom) {
         this.transaccionRepository = transaccionRepository;
         this.ofertaTruequeRepository = ofertaTruequeRepository;
         this.publicacionRepository = publicacionRepository;
@@ -147,6 +175,7 @@ public class TransactionService {
         this.mailSender = mailSender;
         this.impactMetricsService = impactMetricsService;
         this.mensajeTransaccionRepository = mensajeTransaccionRepository;
+        this.mailFrom = (mailFrom != null && !mailFrom.isBlank()) ? mailFrom.trim() : DEFAULT_MAIL_FROM;
     }
 
     @Transactional(readOnly = true)
@@ -437,7 +466,7 @@ public class TransactionService {
         if (mailSender != null && transaccion.getPropietario() != null) {
             try {
                 SimpleMailMessage message = new SimpleMailMessage();
-                message.setFrom("no-reply@upn.pe");
+                message.setFrom(mailFrom);
                 message.setTo(transaccion.getPropietario().getCorreoInstitucional());
                 message.setSubject("Código OTP de entrega - Campus Circular");
                 message.setText(
