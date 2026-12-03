@@ -1,0 +1,28 @@
+# Build outputs
+target/
+bin/
+
+# Version control
+.git/
+.gitignore
+.gitattributes
+
+# Unnecessary .mvn files (keep wrapper properties required by ./mvnw)
+.mvn/*
+!.mvn/wrapper/
+!.mvn/wrapper/maven-wrapper.properties
+
+# Temporary, log, and IDE files
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+error-*.txt
+.DS_Store
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/

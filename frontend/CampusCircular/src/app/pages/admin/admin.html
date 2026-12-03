@@ -1,0 +1,1356 @@
+<div class="admin-shell">
+  <!-- Sidebar fija -->
+  <aside class="admin-sidebar" [class.menu-open]="isMobileMenuOpen()">
+    <div class="sidebar-top">
+      <!-- Brand lockup -->
+      <a class="brand-lockup" routerLink="/inicio" aria-label="Campus Circular, volver al marketplace">
+        <span class="brand-badge">C</span>
+        <span class="brand-copy">
+          <span class="brand-title">Campus Circular</span>
+          <span class="brand-subtitle">Moderación UPN</span>
+        </span>
+      </a>
+
+      <!-- Navegación principal -->
+      <nav class="sidebar-nav" aria-label="Navegación de administración">
+        @for (item of menuItems; track item.id) {
+          <button
+            type="button"
+            class="nav-item"
+            [class.is-active]="section() === item.id"
+            [attr.aria-current]="section() === item.id ? 'page' : null"
+            (click)="selectSection(item.id)"
+          >
+            <span class="nav-item-main">
+              <span
+                class="material-symbols-outlined nav-icon"
+                [class.icon-filled]="section() === item.id"
+                aria-hidden="true"
+              >{{ item.icon }}</span>
+              <span>{{ item.label }}</span>
+            </span>
+            @if (item.id === 'publications') {
+              <span class="nav-count">{{ allPublicationsCount() }}</span>
+            } @else if (item.id === 'reports') {
+              <span class="nav-count">{{ moderation.pendingReports() }}</span>
+            } @else if (item.id === 'users') {
+              <span class="nav-count">{{ moderation.users().length }}</span>
+            }
+          </button>
+        }
+
+        <div class="nav-divider" role="separator"></div>
+
+        <a class="nav-item nav-back" routerLink="/inicio">
+          <span class="nav-item-main">
+            <span class="material-symbols-outlined nav-icon" aria-hidden="true">arrow_back</span>
+            <span>Volver al marketplace</span>
+          </span>
+        </a>
+      </nav>
+    </div>
+
+    <!-- Pie de barra lateral -->
+    <div class="sidebar-footer">
+      <span class="sidebar-footer-muted">Panel exclusivo para administradores</span>
+      <span class="sidebar-footer-gold">Moderación UPN · Activo</span>
+    </div>
+  </aside>
+
+  @if (isMobileMenuOpen()) {
+    <div class="mobile-backdrop" (click)="isMobileMenuOpen.set(false)" aria-hidden="true"></div>
+  }
+
+  <!-- Contenedor principal -->
+  <div class="admin-main">
+    <!-- Barra superior funcional -->
+    <header class="admin-topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="mobile-menu-btn"
+          aria-label="Abrir menú de administración"
+          [attr.aria-expanded]="isMobileMenuOpen()"
+          (click)="isMobileMenuOpen.set(!isMobileMenuOpen())"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
+
+        <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+          <span class="breadcrumb-root">Administración</span>
+          <span class="material-symbols-outlined breadcrumb-sep" aria-hidden="true">chevron_right</span>
+          <span class="breadcrumb-current">{{ heading }}</span>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <button
+          type="button"
+          class="sync-badge"
+          role="status"
+          title="Actualizar datos desde MySQL"
+          (click)="refreshAllAdminData()"
+        >
+          <span class="status-dot dot-success" aria-hidden="true"></span>
+          <span>Sincronizado con servidor</span>
+        </button>
+
+        <div class="admin-profile-pill">
+          <span class="admin-avatar">{{ adminInitials }}</span>
+          <span class="admin-email">{{ adminName }}</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Área de contenido -->
+    <main class="admin-content">
+      @if (notice()) {
+        <div class="notice-banner" role="status">
+          <span class="material-symbols-outlined" aria-hidden="true">info</span>
+          <span class="notice-text">{{ notice() }}</span>
+          <button type="button" class="notice-close" aria-label="Cerrar aviso" (click)="notice.set('')">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+      }
+
+      <!-- ================================================================ -->
+      <!-- 1. PANEL GENERAL (DASHBOARD)                                      -->
+      <!-- ================================================================ -->
+      @if (section() === 'dashboard') {
+        @let ov = moderation.overview();
+        @let growth = userGrowthChart();
+        @let cats = categoryDistribution();
+
+        <!-- Encabezado de página -->
+        <section class="page-header">
+          <div class="page-header-copy">
+            <h1 class="page-title">Panel de Moderación UPN</h1>
+            <p class="page-subtitle">Supervisa las publicaciones activas, la atención de reportes y la actividad de la comunidad Campus Circular.</p>
+          </div>
+
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-secondary" (click)="selectSection('history')">
+              <span class="material-symbols-outlined btn-icon" aria-hidden="true">history</span>
+              <span>Ver historial</span>
+            </button>
+            <button type="button" class="btn btn-gold" (click)="selectSection('publications')">
+              <span class="material-symbols-outlined btn-icon" aria-hidden="true">inventory_2</span>
+              <span>Gestionar publicaciones</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Fila de 4 tarjetas KPI -->
+        <section class="kpi-grid" aria-label="Indicadores principales">
+          <article class="kpi-card">
+            <header class="kpi-header">
+              <h2 class="kpi-label">Publicaciones activas</h2>
+              <span class="kpi-icon tone-warning">
+                <span class="material-symbols-outlined" aria-hidden="true">article</span>
+              </span>
+            </header>
+            <div class="kpi-footer">
+              <p class="kpi-value">{{ ov.activePublications }}</p>
+              <span class="kpi-note text-success">{{ ov.totalPublications }} en catálogo</span>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <header class="kpi-header">
+              <h2 class="kpi-label">Reportes pendientes</h2>
+              <span class="kpi-icon tone-error">
+                <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+              </span>
+            </header>
+            <div class="kpi-footer">
+              <p class="kpi-value">{{ ov.pendingReports }}</p>
+              <span class="kpi-note" [class.text-error]="ov.pendingReports > 0">
+                {{ ov.pendingReports === 0 ? 'Sin cola pendiente' : 'Requieren revisión' }}
+              </span>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <header class="kpi-header">
+              <h2 class="kpi-label">Usuarios registrados</h2>
+              <span class="kpi-icon tone-info">
+                <span class="material-symbols-outlined" aria-hidden="true">group</span>
+              </span>
+            </header>
+            <div class="kpi-footer">
+              <p class="kpi-value">{{ ov.totalUsers || moderation.users().length }}</p>
+              <span class="kpi-note">{{ ov.activeUsers }} cuentas activas</span>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <header class="kpi-header">
+              <h2 class="kpi-label">Moderaciones</h2>
+              <span class="kpi-icon tone-success">
+                <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+              </span>
+            </header>
+            <div class="kpi-footer">
+              <p class="kpi-value">{{ moderationsCount() }}</p>
+              <span class="kpi-note">{{ ov.resolvedReports }} reportes resueltos</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Analítica: Curva de registro de usuarios + Dona de categorías -->
+        <section class="dashboard-row" aria-label="Analítica del marketplace">
+          <!-- Gráfico de líneas: Registro de usuarios -->
+          <article class="surface-card col-span-8 chart-card">
+            <header class="card-header-row">
+              <div>
+                <h2 class="card-title">Registro de usuarios</h2>
+                <p class="card-subtitle">Crecimiento acumulado de cuentas verificadas UPN</p>
+              </div>
+              <div class="segmented-control" role="group" aria-label="Rango de tiempo">
+                <button
+                  type="button"
+                  class="segment-btn"
+                  [class.is-active]="userChartRange() === 'semester'"
+                  (click)="userChartRange.set('semester')"
+                >Ciclo actual</button>
+                <button
+                  type="button"
+                  class="segment-btn"
+                  [class.is-active]="userChartRange() === 'month'"
+                  (click)="userChartRange.set('month')"
+                >Último mes</button>
+              </div>
+            </header>
+
+            <div class="line-chart-wrap" (mouseleave)="hoveredGrowthIndex.set(null)">
+              <svg
+                class="line-chart-svg"
+                viewBox="0 0 600 220"
+                preserveAspectRatio="none"
+                role="img"
+                aria-label="Gráfico de líneas de registro acumulado de usuarios"
+              >
+                <!-- Rejilla horizontal -->
+                @for (tick of growth.yTicks; track tick.value) {
+                  <line
+                    x1="38"
+                    [attr.y1]="tick.y"
+                    x2="578"
+                    [attr.y2]="tick.y"
+                    class="chart-grid-line"
+                  />
+                  <text x="30" [attr.y]="tick.y + 4" text-anchor="end" class="chart-y-label">
+                    {{ tick.value }}
+                  </text>
+                }
+
+                <!-- Área bajo la curva -->
+                @if (growth.areaPath) {
+                  <path [attr.d]="growth.areaPath" class="chart-area-fill" />
+                }
+
+                <!-- Curva principal -->
+                @if (growth.linePath) {
+                  <path [attr.d]="growth.linePath" class="chart-line-stroke" />
+                }
+
+                <!-- Puntos interactivos y etiquetas X -->
+                @for (pt of growth.points; track pt.label; let idx = $index) {
+                  <text [attr.x]="pt.x" y="206" text-anchor="middle" class="chart-x-label">
+                    {{ pt.label }}
+                  </text>
+                  <circle
+                    [attr.cx]="pt.x"
+                    [attr.cy]="pt.y"
+                    [attr.r]="hoveredGrowthIndex() === idx ? 7 : 5"
+                    class="chart-point"
+                    (mouseenter)="hoveredGrowthIndex.set(idx)"
+                    (focus)="hoveredGrowthIndex.set(idx)"
+                    tabindex="0"
+                    [attr.aria-label]="pt.label + ': ' + pt.value + ' cuentas verificadas'"
+                  />
+                }
+              </svg>
+
+              @if (hoveredGrowthIndex() !== null && growth.points[hoveredGrowthIndex()!]; as activePt) {
+                <div
+                  class="chart-tooltip"
+                  [style.left.%]="(activePt.x / 600) * 100"
+                  [style.top.%]="(activePt.y / 220) * 100"
+                >
+                  <strong class="tooltip-title">{{ activePt.label }}</strong>
+                  <span>{{ activePt.value }} cuentas verificadas</span>
+                  @if (activePt.newCount > 0) {
+                    <small>+{{ activePt.newCount }} en este periodo</small>
+                  }
+                </div>
+              }
+            </div>
+          </article>
+
+          <!-- Gráfico de dona: Distribución de categorías -->
+          <article class="surface-card col-span-4 donut-card">
+            <header>
+              <h2 class="card-title">Distribución de categorías</h2>
+              <p class="card-subtitle">Publicaciones registradas por tipo de material</p>
+            </header>
+
+            <div class="donut-stage" (mouseleave)="hoveredCategory.set(null)">
+              <svg
+                class="donut-svg"
+                viewBox="0 0 180 180"
+                role="img"
+                aria-label="Gráfico de dona de distribución por categorías"
+              >
+                <circle
+                  cx="90"
+                  cy="90"
+                  [attr.r]="donutRadius"
+                  fill="none"
+                  stroke="#F0F2F5"
+                  stroke-width="22"
+                />
+                @for (slice of cats.slices; track slice.category) {
+                  @if (slice.count > 0) {
+                    <circle
+                      cx="90"
+                      cy="90"
+                      [attr.r]="donutRadius"
+                      fill="none"
+                      [attr.stroke]="slice.color"
+                      [attr.stroke-width]="hoveredCategory() === slice.category ? 26 : 22"
+                      [attr.stroke-dasharray]="slice.dashArray"
+                      [attr.stroke-dashoffset]="slice.dashOffset"
+                      transform="rotate(-90 90 90)"
+                      class="donut-segment"
+                      (mouseenter)="hoveredCategory.set(slice.category)"
+                    />
+                  }
+                }
+              </svg>
+
+              <div class="donut-center">
+                @if (activeCategorySlice(); as slice) {
+                  <strong class="donut-center-value">{{ slice.percentage }}%</strong>
+                  <span class="donut-center-label">{{ slice.category }} ({{ slice.count }})</span>
+                } @else {
+                  <strong class="donut-center-value">{{ cats.total }}</strong>
+                  <span class="donut-center-label">Total recursos</span>
+                }
+              </div>
+            </div>
+
+            <div class="donut-legend">
+              @for (slice of cats.slices; track slice.category) {
+                <div
+                  class="legend-item"
+                  [class.is-highlighted]="hoveredCategory() === slice.category"
+                  (mouseenter)="hoveredCategory.set(slice.category)"
+                  (mouseleave)="hoveredCategory.set(null)"
+                >
+                  <span class="legend-name">
+                    <span class="legend-dot" [style.backgroundColor]="slice.color" aria-hidden="true"></span>
+                    <span>{{ slice.category }}</span>
+                  </span>
+                  <span class="legend-pct">{{ slice.percentage }}%</span>
+                </div>
+              }
+            </div>
+          </article>
+        </section>
+
+        <!-- Segunda fila: Mapa de calor de actividad + Reportes recientes -->
+        <section class="dashboard-row">
+          <!-- Mapa de calor de actividad -->
+          <article class="surface-card col-span-7 heatmap-card">
+            <header class="card-header-row">
+              <div>
+                <h2 class="card-title">Mapa de calor de actividad</h2>
+                <p class="card-subtitle">Publicaciones y reportes registrados por día y franja horaria</p>
+              </div>
+              <div class="heatmap-legend" aria-hidden="true">
+                <span>Menor</span>
+                <span class="heat-swatch heat-0"></span>
+                <span class="heat-swatch heat-1"></span>
+                <span class="heat-swatch heat-3"></span>
+                <span class="heat-swatch heat-4"></span>
+                <span>Mayor</span>
+              </div>
+            </header>
+
+            <div class="heatmap-grid" role="region" aria-label="Mapa de calor semanal de actividad" (mouseleave)="hoveredHeatmapCell.set(null)">
+              <div class="heatmap-row heatmap-header-row">
+                <span></span>
+                @for (hr of heatmapHours; track hr) {
+                  <span class="heatmap-hour">{{ hr }}</span>
+                }
+              </div>
+
+              @for (row of activityHeatmap(); track row.day) {
+                <div class="heatmap-row">
+                  <span class="heatmap-day">{{ row.day }}</span>
+                  @for (cell of row.cells; track cell.id) {
+                    <button
+                      type="button"
+                      class="heatmap-cell"
+                      [class]="'heatmap-cell heat-' + cell.level"
+                      [attr.aria-label]="cell.day + ' ' + cell.hour + ': ' + cell.count + ' acciones'"
+                      (mouseenter)="hoveredHeatmapCell.set(cell)"
+                      (focus)="hoveredHeatmapCell.set(cell)"
+                    ></button>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="heatmap-status-bar">
+              @if (hoveredHeatmapCell(); as cell) {
+                <span class="heatmap-pill">
+                  <strong>{{ cell.day }} · {{ cell.hour }}</strong> — {{ cell.count }} {{ cell.count === 1 ? 'evento registrado' : 'eventos registrados' }}
+                </span>
+              } @else {
+                <span class="heatmap-hint">Pasa el cursor sobre cualquier franja para ver el detalle de actividad real.</span>
+              }
+            </div>
+          </article>
+
+          <!-- Reportes recientes -->
+          <article class="surface-card col-span-5 recent-reports-card">
+            <header class="card-header-padded">
+              <div>
+                <h2 class="card-title">Reportes recientes</h2>
+                <p class="card-subtitle">Incidencias sincronizadas con moderación</p>
+              </div>
+              <button type="button" class="btn-link-gold" (click)="selectSection('reports')">
+                <span>Ver reportes</span>
+                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+              </button>
+            </header>
+
+            <div class="recent-reports-list">
+              @for (report of moderation.reports().slice(0, 4); track report.id) {
+                <button type="button" class="recent-report-row" (click)="openReport(report)">
+                  <div class="recent-report-left">
+                    <span class="recent-thumb">
+                      @if (report.publicationImageUrl) {
+                        <img [src]="report.publicationImageUrl" [alt]="report.publicationTitle" />
+                      } @else {
+                        <span class="material-symbols-outlined" aria-hidden="true">description</span>
+                      }
+                    </span>
+                    <div class="recent-copy">
+                      <h3>{{ report.publicationTitle }}</h3>
+                      <p>{{ truncate(report.reason, 36) }} · {{ formatDate(report.reportedAt) }}</p>
+                    </div>
+                  </div>
+                  <span class="pill" [class]="'pill ' + reportStatusClass(report.status)">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span>{{ report.status }}</span>
+                  </span>
+                </button>
+              } @empty {
+                <div class="empty-inline-box">
+                  <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
+                  <p>No hay reportes registrados en el servidor.</p>
+                </div>
+              }
+            </div>
+
+            <footer class="card-footer-bar">
+              <span class="footer-meta">{{ moderation.reports().length }} reportes históricos</span>
+              <span class="footer-highlight text-success">{{ resolvedReportsPercentage() }}% atendidos</span>
+            </footer>
+          </article>
+        </section>
+      }
+
+      <!-- ================================================================ -->
+      <!-- 2. PUBLICACIONES (TARJETAS)                                       -->
+      <!-- ================================================================ -->
+      @if (section() === 'publications') {
+        <section class="page-header">
+          <div class="page-header-copy">
+            <h1 class="page-title">Publicaciones</h1>
+            <p class="page-subtitle">Explora, filtra por carrera o fecha y modera los recursos visuales publicados en el campus.</p>
+          </div>
+          <span class="results-counter">Mostrando {{ publications.length }} de {{ allPublicationsCount() }} recursos</span>
+        </section>
+
+        <!-- Barra de filtros -->
+        <section class="filter-bar" aria-label="Filtros de publicaciones">
+          <div class="filter-tabs" role="tablist" aria-label="Filtrar por estado">
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="publicationFilter() === 'Todas'" [attr.aria-selected]="publicationFilter() === 'Todas'" (click)="publicationFilter.set('Todas')">
+              Todas ({{ allPublicationsCount() }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="publicationFilter() === 'Activas'" [attr.aria-selected]="publicationFilter() === 'Activas'" (click)="publicationFilter.set('Activas')">
+              Activas ({{ activePublicationsCount() }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="publicationFilter() === 'Suspendidas'" [attr.aria-selected]="publicationFilter() === 'Suspendidas'" (click)="publicationFilter.set('Suspendidas')">
+              Ocultas ({{ suspendedPublicationsCount() }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="publicationFilter() === 'Retiradas'" [attr.aria-selected]="publicationFilter() === 'Retiradas'" (click)="publicationFilter.set('Retiradas')">
+              Retiradas ({{ retiredPublicationsCount() }})
+            </button>
+          </div>
+
+          <div class="filter-controls">
+            <div class="search-field">
+              <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+              <input
+                type="search"
+                autocomplete="off"
+                placeholder="Buscar recurso, autor..."
+                aria-label="Buscar recurso o autor"
+                [value]="publicationSearch()"
+                (input)="updatePublicationSearch($event)"
+                (focus)="showPubSuggestions.set(true)"
+                (blur)="showPubSuggestions.set(false)"
+              />
+              @if (showPubSuggestions() && publicationSuggestions().length > 0) {
+                <ul class="suggestions-menu" role="listbox">
+                  @for (item of publicationSuggestions(); track item.id) {
+                    <li>
+                      <button type="button" class="suggestion-item" (mousedown)="pickPublicationSuggestion(item.title)">
+                        <span class="suggestion-title">{{ item.title }}</span>
+                        <span class="suggestion-meta">{{ item.owner }}</span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+
+            <select
+              class="filter-select"
+              aria-label="Filtrar por carrera"
+              [value]="publicationCareerFilter()"
+              (change)="updatePublicationCareer($event)"
+            >
+              <option value="todas">Todas las carreras</option>
+              @for (career of availableCareers(); track career) {
+                <option [value]="career">{{ career }}</option>
+              }
+            </select>
+
+            <select
+              class="filter-select"
+              aria-label="Filtrar por fecha"
+              [value]="publicationDateFilter()"
+              (change)="updatePublicationDate($event)"
+            >
+              <option value="todas">Cualquier fecha</option>
+              <option value="hoy">Hoy</option>
+              <option value="semana">Últimos 7 días</option>
+              <option value="mes">Último mes</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Grid de tarjetas de publicaciones -->
+        @if (publications.length > 0) {
+          <section class="cards-grid" aria-label="Tarjetas de publicaciones">
+            @for (material of publications; track material.id) {
+              <article class="pub-card">
+                <div class="pub-card-top">
+                  <div
+                    class="pub-media"
+                    [class.is-zoomable]="(material.images?.length ?? 0) > 0"
+                    [style.backgroundColor]="material.background"
+                    (click)="openLightbox(material.images, material.title, $event)"
+                  >
+                    @if (material.images?.length) {
+                      <img [src]="material.images![0]" [alt]="material.title" title="Clic para ampliar foto" />
+                      <span class="media-zoom-badge">
+                        <span class="material-symbols-outlined" aria-hidden="true">zoom_in</span>
+                        @if (material.images!.length > 1) {
+                          <span>{{ material.images!.length }}</span>
+                        }
+                      </span>
+                    } @else {
+                      <div class="pub-artwork-fallback">
+                        <app-material-artwork [art]="material.art" />
+                      </div>
+                    }
+                    <span class="media-id-badge">#{{ material.id }}</span>
+                    <span class="media-status-pill pill" [class]="'media-status-pill pill ' + backendStatusClass(material.backendStatus)">
+                      <span class="status-dot" aria-hidden="true"></span>
+                      <span>{{ backendStatusLabel(material.backendStatus) }}</span>
+                    </span>
+                  </div>
+
+                  <div class="pub-body">
+                    <div class="tag-row">
+                      <span class="tag" [class]="'tag ' + categoryToneClass(material.category)">{{ material.category }}</span>
+                      <span class="tag tone-neutral">{{ material.career }}</span>
+                      <span class="tag tone-neutral">
+                        {{ material.mode }}@if (material.price !== undefined) { · S/ {{ material.price }} }
+                      </span>
+                    </div>
+                    <h2 class="pub-title">{{ material.title }}</h2>
+                    <div class="pub-meta">
+                      <span class="mono-text">{{ material.owner }}</span>
+                      <span class="date-text">{{ formatDate(material.publishedAt) }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <footer class="card-actions-bar">
+                  <button type="button" class="btn-card btn-card-outline" (click)="showMaterial(material)">
+                    <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                    <span>Ver</span>
+                  </button>
+                  <div class="card-actions-group">
+                    @if (material.backendStatus === 'DISPONIBLE' || material.backendStatus === 'EN_NEGOCIACION') {
+                      <button type="button" class="btn-card btn-card-warning" [disabled]="busy()" (click)="requestSuspendPublication(material)">
+                        <span class="material-symbols-outlined" aria-hidden="true">pause_circle</span>
+                        <span>Suspender</span>
+                      </button>
+                      <button type="button" class="btn-card btn-card-danger-ghost" [disabled]="busy()" (click)="requestRetirePublication(material)">
+                        <span class="material-symbols-outlined" aria-hidden="true">delete_outline</span>
+                        <span>Retirar</span>
+                      </button>
+                    } @else if (material.backendStatus === 'SUSPENDIDO' || material.backendStatus === 'RETIRADA') {
+                      <button type="button" class="btn-card btn-card-success" [disabled]="busy()" (click)="activatePublication(material.id)">
+                        <span class="material-symbols-outlined" aria-hidden="true">play_circle</span>
+                        <span>Reactivar</span>
+                      </button>
+                      @if (material.backendStatus === 'SUSPENDIDO') {
+                        <button type="button" class="btn-card btn-card-danger-ghost" [disabled]="busy()" (click)="requestRetirePublication(material)">
+                          <span class="material-symbols-outlined" aria-hidden="true">delete_outline</span>
+                          <span>Retirar</span>
+                        </button>
+                      }
+                    }
+                  </div>
+                </footer>
+              </article>
+            }
+          </section>
+        } @else {
+          <section class="empty-state-card">
+            <span class="empty-icon-circle">
+              <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+            </span>
+            <h2 class="card-title">Sin publicaciones para estos filtros</h2>
+            <p class="page-subtitle">Prueba limpiando el filtro de carrera, fecha o el término de búsqueda.</p>
+            <button type="button" class="btn btn-secondary" (click)="resetPublicationFilters()">Limpiar filtros</button>
+          </section>
+        }
+      }
+
+      <!-- ================================================================ -->
+      <!-- 3. REPORTES (CENTRO DE TRIAJE)                                    -->
+      <!-- ================================================================ -->
+      @if (section() === 'reports') {
+        @let pcts = reportSummaryPercentages();
+        @let sevCounts = reportSeverityCounts();
+        @let activeRep = activeTriageReport();
+
+        <section class="page-header">
+          <div class="page-header-copy">
+            <h1 class="page-title">Centro de triaje de reportes</h1>
+            <p class="page-subtitle">Evalúa la gravedad de cada denuncia, inspecciona el recurso afectado y resuelve desde el panel lateral.</p>
+          </div>
+        </section>
+
+        <!-- Resumen visual del estado de las denuncias -->
+        <section class="surface-card triage-summary-card" aria-label="Resumen visual de denuncias">
+          <div class="summary-metrics-grid">
+            <div class="summary-metric">
+              <span class="summary-label">Total denuncias</span>
+              <span class="summary-value">{{ moderation.reports().length }}</span>
+            </div>
+            <div class="summary-metric">
+              <span class="summary-label text-error">Pendientes</span>
+              <span class="summary-value">{{ moderation.pendingReports() }}</span>
+            </div>
+            <div class="summary-metric">
+              <span class="summary-label text-warning">Desestimadas</span>
+              <span class="summary-value">{{ dismissedReportsCount() }}</span>
+            </div>
+            <div class="summary-metric">
+              <span class="summary-label text-success">Resueltas</span>
+              <span class="summary-value">{{ resolvedOnlyReportsCount() }}</span>
+            </div>
+          </div>
+
+          <div class="progress-block">
+            <div class="progress-track">
+              <div class="progress-seg seg-error" [style.width.%]="pcts.pending" [title]="'Pendientes (' + pcts.pending + '%)'"></div>
+              <div class="progress-seg seg-gold" [style.width.%]="pcts.dismissed" [title]="'Desestimadas (' + pcts.dismissed + '%)'"></div>
+              <div class="progress-seg seg-success" [style.width.%]="pcts.resolved" [title]="'Resueltas (' + pcts.resolved + '%)'"></div>
+            </div>
+            <div class="progress-legend-row">
+              <div class="progress-legend-items">
+                <span><i class="legend-mini seg-error"></i> Pendientes ({{ pcts.pending }}%)</span>
+                <span><i class="legend-mini seg-gold"></i> Desestimadas ({{ pcts.dismissed }}%)</span>
+                <span><i class="legend-mini seg-success"></i> Resueltas ({{ pcts.resolved }}%)</span>
+              </div>
+              <span class="mono-text">{{ averageResolutionLabel() }}</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Barra de filtros por gravedad, estado y búsqueda -->
+        <section class="filter-bar" aria-label="Filtros de gravedad y búsqueda">
+          <div class="filter-tabs" role="tablist" aria-label="Filtrar por gravedad">
+            <span class="filter-prefix">Gravedad:</span>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="reportSeverityFilter() === 'todas'" (click)="reportSeverityFilter.set('todas')">
+              Todas ({{ sevCounts.todas }})
+            </button>
+            <button type="button" role="tab" class="tab-pill tab-error" [class.is-active]="reportSeverityFilter() === 'alta'" (click)="reportSeverityFilter.set('alta')">
+              Alta ({{ sevCounts.alta }})
+            </button>
+            <button type="button" role="tab" class="tab-pill tab-warning" [class.is-active]="reportSeverityFilter() === 'media'" (click)="reportSeverityFilter.set('media')">
+              Media ({{ sevCounts.media }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="reportSeverityFilter() === 'baja'" (click)="reportSeverityFilter.set('baja')">
+              Baja ({{ sevCounts.baja }})
+            </button>
+          </div>
+
+          <div class="filter-controls">
+            <select
+              class="filter-select"
+              aria-label="Filtrar por estado"
+              [value]="reportFilter()"
+              (change)="updateReportStatusSelect($event)"
+            >
+              <option value="Todas">Todos los estados ({{ moderation.reports().length }})</option>
+              <option value="Pendientes">Pendientes ({{ moderation.pendingReports() }})</option>
+              <option value="Resueltas">Resueltas ({{ moderation.resolvedReports() }})</option>
+            </select>
+
+            <div class="search-field">
+              <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+              <input
+                type="search"
+                placeholder="Buscar denuncia o usuario..."
+                aria-label="Buscar denuncia o usuario"
+                [value]="reportSearch()"
+                (input)="updateReportSearch($event)"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- Área principal de triaje: Lista + Panel lateral sticky -->
+        <section class="triage-grid">
+          <div class="triage-list">
+            @for (report of reports; track report.id) {
+              @let sev = reportSeverity(report);
+              <article
+                class="incident-card"
+                [class.is-selected]="activeRep?.id === report.id"
+                tabindex="0"
+                role="button"
+                (click)="selectTriageReport(report)"
+                (keydown.enter)="selectTriageReport(report)"
+              >
+                <div
+                  class="incident-thumb"
+                  [class.is-zoomable]="report.publicationImages.length > 0"
+                  (click)="openLightbox(report.publicationImages, report.publicationTitle, $event)"
+                >
+                  @if (report.publicationImageUrl) {
+                    <img [src]="report.publicationImageUrl" [alt]="report.publicationTitle" title="Clic para ampliar foto" />
+                  } @else {
+                    <app-material-artwork art="calculus" />
+                  }
+                </div>
+
+                <div class="incident-body">
+                  <div class="incident-top-row">
+                    <div class="tag-row">
+                      <span class="mono-text">{{ report.id }}</span>
+                      <span class="tag-pill" [class]="'tag-pill ' + reportSeverityClass(sev)">
+                        {{ reportSeverityLabel(sev) }}
+                      </span>
+                    </div>
+                    <span class="pill" [class]="'pill ' + reportStatusClass(report.status)">
+                      <span class="status-dot" aria-hidden="true"></span>
+                      <span>{{ report.status }}</span>
+                    </span>
+                  </div>
+
+                  <div class="incident-copy">
+                    <h2 class="card-title">{{ truncate(report.reason, 68) }}</h2>
+                    <p class="incident-resource">
+                      Recurso: <strong>{{ report.publicationTitle }}</strong> · {{ backendStatusLabel(report.publicationStatus) }}
+                    </p>
+                  </div>
+
+                  <div class="incident-footer">
+                    <span class="mono-text">Reportado: {{ report.ownerEmail }}</span>
+                    <div class="incident-footer-right">
+                      <span class="date-text">{{ formatDate(report.reportedAt) }}</span>
+                      <button
+                        type="button"
+                        class="btn-inline-review"
+                        (click)="openReport(report); $event.stopPropagation()"
+                      >Revisar</button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            } @empty {
+              <div class="empty-state-card">
+                <span class="empty-icon-circle">
+                  <span class="material-symbols-outlined" aria-hidden="true">flag</span>
+                </span>
+                <h2 class="card-title">No hay reportes en este filtro</h2>
+                <p class="page-subtitle">Todas las incidencias están atendidas o no coinciden con la búsqueda actual.</p>
+              </div>
+            }
+          </div>
+
+          <!-- Panel lateral sticky de resolución rápida -->
+          <aside class="surface-card triage-drawer" aria-label="Panel lateral de resolución rápida">
+            @if (activeRep; as report) {
+              @let activeSev = reportSeverity(report);
+              <header class="drawer-header">
+                <div class="tag-row">
+                  <span class="mono-text">{{ report.id }}</span>
+                  <span class="tag-pill" [class]="'tag-pill ' + reportSeverityClass(activeSev)">
+                    {{ reportSeverityLabel(activeSev) }}
+                  </span>
+                </div>
+                <span class="pill" [class]="'pill ' + reportStatusClass(report.status)">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span>{{ report.status }}</span>
+                </span>
+              </header>
+
+              <div class="drawer-content">
+                <div class="drawer-resource-box">
+                  <div
+                    class="drawer-photo"
+                    [class.is-zoomable]="report.publicationImages.length > 0"
+                    (click)="openLightbox(report.publicationImages, report.publicationTitle, $event)"
+                  >
+                    @if (report.publicationImageUrl) {
+                      <img [src]="report.publicationImageUrl" [alt]="report.publicationTitle" />
+                      <span class="media-zoom-badge">
+                        <span class="material-symbols-outlined" aria-hidden="true">zoom_in</span>
+                        <span>Ampliar</span>
+                      </span>
+                    } @else {
+                      <div class="pub-artwork-fallback">
+                        <app-material-artwork art="calculus" />
+                      </div>
+                    }
+                  </div>
+                  <div class="drawer-resource-meta">
+                    <strong>{{ report.publicationTitle }}</strong>
+                    <span>{{ report.publicationCategory }} · {{ backendStatusLabel(report.publicationStatus) }}</span>
+                  </div>
+                </div>
+
+                <div class="drawer-reason-block">
+                  <h2 class="card-title">{{ report.reason }}</h2>
+                  @if (report.publicationDescription) {
+                    <p class="drawer-desc">{{ report.publicationDescription }}</p>
+                  }
+                </div>
+
+                <div class="drawer-meta-box">
+                  <div class="meta-kv">
+                    <span>Usuario reportado</span>
+                    <strong class="mono-text">{{ report.ownerEmail }}</strong>
+                  </div>
+                  <div class="meta-kv">
+                    <span>Reportado por</span>
+                    <span class="mono-text">{{ report.reporter }}</span>
+                  </div>
+                  <div class="meta-kv">
+                    <span>Modalidad</span>
+                    <span>{{ report.publicationModality }}@if (report.publicationPrice !== null) { · S/ {{ report.publicationPrice }} }</span>
+                  </div>
+                  <div class="meta-kv">
+                    <span>Fecha de reporte</span>
+                    <span class="date-text">{{ formatDateTime(report.reportedAt) }}</span>
+                  </div>
+                  @if (report.resolvedAt) {
+                    <div class="meta-kv">
+                      <span>Resuelto</span>
+                      <span class="date-text">{{ formatDateTime(report.resolvedAt) }}</span>
+                    </div>
+                  }
+                </div>
+
+                <div class="drawer-actions-section">
+                  <label class="drawer-label" for="triage-audit-note">Resolución rápida</label>
+                  <textarea
+                    id="triage-audit-note"
+                    rows="2"
+                    class="drawer-textarea"
+                    placeholder="Nota interna de moderación (opcional)..."
+                    [value]="triageAuditNote()"
+                    (input)="updateTriageAuditNote($event)"
+                  ></textarea>
+
+                  <div class="drawer-buttons">
+                    @if (report.status === 'Pendiente') {
+                      <button
+                        type="button"
+                        class="btn btn-gold btn-full"
+                        [disabled]="busy()"
+                        (click)="suspendReportedPublication(report)"
+                      >
+                        <span class="material-symbols-outlined btn-icon" aria-hidden="true">visibility_off</span>
+                        <span>Suspender publicación</span>
+                      </button>
+                      <div class="drawer-buttons-row">
+                        <button
+                          type="button"
+                          class="btn btn-secondary"
+                          [disabled]="busy()"
+                          (click)="dismissReport(report)"
+                        >
+                          <span class="material-symbols-outlined btn-icon" aria-hidden="true">check_circle</span>
+                          <span>Desestimar</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-danger-soft"
+                          [disabled]="busy()"
+                          (click)="requestRetireReportedPublication(report)"
+                        >
+                          <span class="material-symbols-outlined btn-icon" aria-hidden="true">gavel</span>
+                          <span>Retirar</span>
+                        </button>
+                      </div>
+                    } @else if (report.publicationStatus === 'SUSPENDIDO' || report.publicationStatus === 'RETIRADA') {
+                      <button
+                        type="button"
+                        class="btn btn-success-soft btn-full"
+                        [disabled]="busy()"
+                        (click)="activatePublication(report.publicationId)"
+                      >
+                        <span class="material-symbols-outlined btn-icon" aria-hidden="true">play_circle</span>
+                        <span>Reactivar publicación</span>
+                      </button>
+                    }
+
+                    <button type="button" class="btn btn-secondary btn-full" (click)="openReport(report)">
+                      <span class="material-symbols-outlined btn-icon" aria-hidden="true">open_in_new</span>
+                      <span>Abrir modal de revisión</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            } @else {
+              <div class="empty-inline-box drawer-empty">
+                <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+                <p>Selecciona un reporte para inspeccionar su detalle y resolverlo.</p>
+              </div>
+            }
+          </aside>
+        </section>
+      }
+
+      <!-- ================================================================ -->
+      <!-- 4. USUARIOS (TARJETAS DE PERFIL)                                  -->
+      <!-- ================================================================ -->
+      @if (section() === 'users') {
+        <section class="page-header">
+          <div class="page-header-copy">
+            <h1 class="page-title">Comunidad UPN</h1>
+            <p class="page-subtitle">Administra perfiles institucionales, verifica correos y gestiona suspensiones en un clic.</p>
+          </div>
+          <span class="results-counter">Mostrando {{ filteredUsers.length }} de {{ moderation.users().length }} perfiles</span>
+        </section>
+
+        <!-- Barra de filtros de usuarios -->
+        <section class="filter-bar" aria-label="Filtros de usuarios">
+          <div class="filter-tabs" role="tablist" aria-label="Filtrar por tipo de usuario">
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="userRoleFilter() === 'todos'" (click)="userRoleFilter.set('todos')">
+              Todos ({{ moderation.users().length }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="userRoleFilter() === 'estudiante'" (click)="userRoleFilter.set('estudiante')">
+              Estudiantes ({{ studentsCount() }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="userRoleFilter() === 'admin'" (click)="userRoleFilter.set('admin')">
+              Administradores ({{ adminsCount() }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="userRoleFilter() === 'suspendido'" (click)="userRoleFilter.set('suspendido')">
+              Suspendidos ({{ suspendedUsersCount() }})
+            </button>
+          </div>
+
+          <div class="search-field search-field-wide">
+            <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+            <input
+              type="search"
+              autocomplete="off"
+              placeholder="Buscar nombre, ID o correo UPN..."
+              aria-label="Buscar nombre, ID o correo UPN"
+              [value]="userSearch()"
+              (input)="updateUserSearch($event)"
+              (focus)="showUserSuggestions.set(true)"
+              (blur)="showUserSuggestions.set(false)"
+            />
+            @if (showUserSuggestions() && userSuggestions().length > 0) {
+              <ul class="suggestions-menu" role="listbox">
+                @for (u of userSuggestions(); track u.id) {
+                  <li>
+                    <button type="button" class="suggestion-item" (mousedown)="pickUserSuggestion(u.fullName)">
+                      <span class="suggestion-title">{{ u.fullName }}</span>
+                      <span class="suggestion-meta">{{ u.email }}</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </section>
+
+        <!-- Grid de tarjetas de usuarios -->
+        @if (filteredUsers.length > 0) {
+          <section class="cards-grid" aria-label="Tarjetas de perfil de usuario">
+            @for (user of filteredUsers; track user.id) {
+              @let isAdminRole = user.rol === 'ADMIN' || user.rol === 'ADMIN_AUDITOR';
+              @let pubCount = userPublicationsCount(user);
+              <article class="user-card">
+                <div class="user-card-body">
+                  <div class="user-card-top">
+                    <div class="user-identity">
+                      <span class="user-avatar" [class.is-admin]="isAdminRole">{{ userInitials(user) }}</span>
+                      <div class="user-name-col">
+                        <h2 class="card-title">{{ user.fullName }}</h2>
+                        <span class="mono-text">#{{ user.id }}</span>
+                      </div>
+                    </div>
+                    <span class="pill" [class]="'pill ' + userStatusClass(user.estado)">
+                      <span class="status-dot" aria-hidden="true"></span>
+                      <span>{{ user.statusLabel }}</span>
+                    </span>
+                  </div>
+
+                  <div class="tag-row">
+                    <span class="tag" [class.tone-warning]="isAdminRole" [class.tone-neutral]="!isAdminRole">
+                      {{ user.roleLabel }}
+                    </span>
+                    <span class="tag tone-success">
+                      <span class="material-symbols-outlined tag-icon" aria-hidden="true">verified</span>
+                      <span>Correo UPN</span>
+                    </span>
+                    @if (user.reputation !== null) {
+                      <span class="tag tone-info">{{ user.reputation.toFixed(1) }} ★</span>
+                    }
+                  </div>
+
+                  <div class="user-info-box">
+                    <span class="mono-text user-email-text">{{ user.email }}</span>
+                    <span class="date-text">
+                      Registro: {{ formatDate(user.registeredAt) }} · {{ pubCount }} {{ pubCount === 1 ? 'publicación' : 'publicaciones' }}
+                    </span>
+                  </div>
+                </div>
+
+                <footer class="card-actions-bar">
+                  <button type="button" class="btn-card btn-card-outline" (click)="showUser(user)">
+                    <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                    <span>Ver perfil</span>
+                  </button>
+
+                  @if (isProtectedAdmin(user)) {
+                    <span class="protected-label">Cuenta protegida</span>
+                  } @else if (user.estado === 'ACTIVO') {
+                    <button type="button" class="btn-card btn-card-danger-outline" [disabled]="busy()" (click)="requestToggleUser(user)">
+                      <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                      <span>Suspender</span>
+                    </button>
+                  } @else {
+                    <button type="button" class="btn-card btn-card-success" [disabled]="busy()" (click)="requestToggleUser(user)">
+                      <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                      <span>Reactivar</span>
+                    </button>
+                  }
+                </footer>
+              </article>
+            }
+          </section>
+        } @else {
+          <section class="empty-state-card">
+            <span class="empty-icon-circle">
+              <span class="material-symbols-outlined" aria-hidden="true">group</span>
+            </span>
+            <h2 class="card-title">Sin perfiles en este filtro</h2>
+            <p class="page-subtitle">No se encontraron cuentas que coincidan con el tipo de usuario o búsqueda ingresada.</p>
+          </section>
+        }
+      }
+
+      <!-- ================================================================ -->
+      <!-- 5. HISTORIAL (LÍNEA DE TIEMPO DE AUDITORÍA)                       -->
+      <!-- ================================================================ -->
+      @if (section() === 'history') {
+        @let counts = auditCounts();
+        @let groups = groupedAuditTimeline();
+
+        <section class="page-header">
+          <div class="page-header-copy">
+            <h1 class="page-title">Registro de auditoría</h1>
+            <p class="page-subtitle">Línea de tiempo cronológica con todas las acciones administrativas y movimientos registrados en el sistema.</p>
+          </div>
+          <span class="results-counter">Mostrando {{ filteredAuditEvents().length }} de {{ counts.todos }} eventos</span>
+        </section>
+
+        <!-- Barra de filtros de auditoría -->
+        <section class="filter-bar" aria-label="Filtros de auditoría">
+          <div class="filter-tabs" role="tablist" aria-label="Filtrar por tipo de actividad">
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="auditTypeFilter() === 'todos'" (click)="auditTypeFilter.set('todos')">
+              Todas ({{ counts.todos }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="auditTypeFilter() === 'publicaciones'" (click)="auditTypeFilter.set('publicaciones')">
+              Publicaciones ({{ counts.publicaciones }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="auditTypeFilter() === 'reportes'" (click)="auditTypeFilter.set('reportes')">
+              Reportes ({{ counts.reportes }})
+            </button>
+            <button type="button" role="tab" class="tab-pill" [class.is-active]="auditTypeFilter() === 'usuarios'" (click)="auditTypeFilter.set('usuarios')">
+              Usuarios ({{ counts.usuarios }})
+            </button>
+          </div>
+
+          <div class="search-field search-field-wide">
+            <span class="material-symbols-outlined search-icon" aria-hidden="true">search</span>
+            <input
+              type="search"
+              placeholder="Buscar acción, admin o recurso..."
+              aria-label="Buscar acción, admin o recurso"
+              [value]="auditSearch()"
+              (input)="updateAuditSearch($event)"
+            />
+          </div>
+        </section>
+
+        <!-- Línea de tiempo agrupada por fecha -->
+        <section class="surface-card timeline-container" aria-label="Línea de tiempo de auditoría">
+          @if (groups.length > 0) {
+            @for (group of groups; track group.key) {
+              <div class="timeline-group">
+                <div class="timeline-date-header">
+                  <span class="timeline-date-chip">{{ group.label }}</span>
+                  <span class="timeline-date-line" aria-hidden="true"></span>
+                </div>
+
+                <div class="timeline-rail">
+                  @for (event of group.events; track event.id + '-' + event.timestamp) {
+                    <article class="timeline-event">
+                      <span class="timeline-node" [class]="'timeline-node tone-' + event.tone">
+                        <span class="material-symbols-outlined" aria-hidden="true">{{ event.icon }}</span>
+                      </span>
+
+                      <div class="timeline-event-top">
+                        <div class="tag-row">
+                          <span class="tag" [class]="'tag tone-' + event.tone">{{ event.action }}</span>
+                          <span class="mono-text">{{ event.id }}</span>
+                        </div>
+                        <time class="mono-text date-text">{{ formatTimeSeconds(event.timestamp) }}</time>
+                      </div>
+
+                      <p class="timeline-description">
+                        {{ event.description }}
+                      </p>
+
+                      <div class="timeline-event-footer">
+                        <span>Responsable: <strong class="mono-text">{{ event.actor }}</strong></span>
+                        <span>Elemento: <strong>{{ event.targetLabel }}</strong></span>
+                      </div>
+                    </article>
+                  }
+                </div>
+              </div>
+            }
+          } @else {
+            <div class="empty-inline-box timeline-empty">
+              <span class="empty-icon-circle">
+                <span class="material-symbols-outlined" aria-hidden="true">history</span>
+              </span>
+              <h2 class="card-title">Sin eventos para este filtro</h2>
+              <p class="page-subtitle">Prueba cambiando el tipo de actividad o el término de búsqueda.</p>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Pie de verificación -->
+      <footer class="admin-footer">
+        <p>
+          Acceso verificado por rol institucional (<span class="mono-text">ADMIN / ADMIN_AUDITOR</span>) · Campus Circular UPN.
+        </p>
+        <span>Última sincronización: hoy, {{ lastSyncLabel() }}</span>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<!-- ================================================================== -->
+<!-- MODALES REALES (Revisar reporte, Ver publicación, Ver usuario, Confirmar) -->
+<!-- ================================================================== -->
+@if (selectedReport(); as report) {
+  <div class="admin-modal-backdrop" (click)="closeDialogs()">
+    <section class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="review-title" (click)="$event.stopPropagation()">
+      <button class="dialog-close" type="button" aria-label="Cerrar" (click)="closeDialogs()">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+      <p class="dialog-eyebrow">{{ report.id }} · {{ report.status }}</p>
+      <h2 id="review-title">Revisar publicación reportada</h2>
+
+      @if (report.publicationImageUrl) {
+        <div class="dialog-photo-preview" (click)="openLightbox(report.publicationImages, report.publicationTitle, $event)">
+          <img [src]="report.publicationImageUrl" [alt]="report.publicationTitle" />
+          <span class="photo-zoom-hint">Clic para ampliar foto</span>
+        </div>
+      }
+
+      <div class="dialog-material">
+        <span class="dialog-thumb">
+          @if (report.publicationImageUrl) {
+            <img [src]="report.publicationImageUrl" [alt]="report.publicationTitle" />
+          } @else {
+            <app-material-artwork art="calculus" />
+          }
+        </span>
+        <div>
+          <strong>{{ report.publicationTitle }}</strong>
+          <small>{{ report.ownerEmail }} · {{ report.publicationCategory }} · {{ backendStatusLabel(report.publicationStatus) }}</small>
+        </div>
+      </div>
+
+      @if (report.publicationDescription) {
+        <p class="dialog-description-box">{{ report.publicationDescription }}</p>
+      }
+
+      <dl class="report-detail-list">
+        <div><dt>Reportado por</dt><dd class="mono-text">{{ report.reporter }}</dd></div>
+        <div><dt>Motivo completo</dt><dd>{{ report.reason }}</dd></div>
+        <div><dt>Fecha de reporte</dt><dd>{{ formatDateTime(report.reportedAt) }}</dd></div>
+        @if (report.resolvedAt) {
+          <div><dt>Fecha de resolución</dt><dd>{{ formatDateTime(report.resolvedAt) }}</dd></div>
+        }
+        <div><dt>Modalidad</dt><dd>{{ report.publicationModality }}@if (report.publicationPrice !== null) { · S/ {{ report.publicationPrice }} }</dd></div>
+      </dl>
+
+      <div class="dialog-actions">
+        @if (report.status === 'Pendiente') {
+          <button type="button" class="btn btn-danger-soft" [disabled]="busy()" (click)="suspendReportedPublication(report)">Suspender publicación</button>
+          <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="dismissReport(report)">Desestimar reporte</button>
+        }
+        @if (report.publicationStatus === 'SUSPENDIDO' || report.publicationStatus === 'RETIRADA') {
+          <button type="button" class="btn btn-success-soft" [disabled]="busy()" (click)="activatePublication(report.publicationId)">Reactivar publicación</button>
+        }
+        <button type="button" class="btn btn-gold" (click)="closeDialogs()">Cerrar</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (selectedMaterial(); as material) {
+  <div class="admin-modal-backdrop" (click)="selectedMaterial.set(null)">
+    <section class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="material-dialog-title" (click)="$event.stopPropagation()">
+      <button class="dialog-close" type="button" aria-label="Cerrar" (click)="selectedMaterial.set(null)">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+      <p class="dialog-eyebrow">#{{ material.id }} · {{ material.category }} · {{ backendStatusLabel(material.backendStatus) }}</p>
+      <h2 id="material-dialog-title">{{ material.title }}</h2>
+
+      @if (material.images?.length) {
+        <div class="dialog-photo-preview" (click)="openLightbox(material.images, material.title, $event)">
+          <img [src]="material.images![0]" [alt]="material.title" />
+          <span class="photo-zoom-hint">Clic para ampliar foto ({{ material.images!.length }})</span>
+        </div>
+      }
+
+      <p class="dialog-description-box">{{ material.description }}</p>
+      <dl class="report-detail-list">
+        <div><dt>Propietario</dt><dd class="mono-text">{{ material.owner }}</dd></div>
+        <div><dt>Carrera</dt><dd>{{ material.career }}</dd></div>
+        <div><dt>Estado físico</dt><dd>{{ material.condition }}</dd></div>
+        <div><dt>Modalidad</dt><dd>{{ material.mode }}@if (material.price !== undefined) { · S/ {{ material.price }} }</dd></div>
+        <div><dt>Publicado</dt><dd>{{ formatDateTime(material.publishedAt) }}</dd></div>
+      </dl>
+
+      <div class="dialog-actions">
+        @if (material.backendStatus === 'DISPONIBLE' || material.backendStatus === 'EN_NEGOCIACION') {
+          <button type="button" class="btn btn-warning-soft" [disabled]="busy()" (click)="requestSuspendPublication(material)">Suspender</button>
+          <button type="button" class="btn btn-danger-soft" [disabled]="busy()" (click)="requestRetirePublication(material)">Retirar</button>
+        } @else if (material.backendStatus === 'SUSPENDIDO' || material.backendStatus === 'RETIRADA') {
+          <button type="button" class="btn btn-success-soft" [disabled]="busy()" (click)="activatePublication(material.id)">Reactivar publicación</button>
+        }
+        <button type="button" class="btn btn-gold" (click)="selectedMaterial.set(null)">Cerrar</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (selectedUser(); as user) {
+  <div class="admin-modal-backdrop" (click)="selectedUser.set(null)">
+    <section class="admin-dialog" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" (click)="$event.stopPropagation()">
+      <button class="dialog-close" type="button" aria-label="Cerrar" (click)="selectedUser.set(null)">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+      <p class="dialog-eyebrow">Usuario #{{ user.id }} · {{ user.roleLabel }} · {{ user.statusLabel }}</p>
+      <h2 id="user-dialog-title">{{ user.fullName }}</h2>
+      <dl class="report-detail-list">
+        <div><dt>Correo institucional</dt><dd class="mono-text">{{ user.email }}</dd></div>
+        <div><dt>Rol</dt><dd>{{ user.roleLabel }} ({{ user.rol }})</dd></div>
+        <div><dt>Reputación</dt><dd>{{ user.reputation !== null ? (user.reputation.toFixed(2) + ' ★') : 'Sin calificaciones' }}</dd></div>
+        <div><dt>Estado</dt><dd>{{ user.statusLabel }}</dd></div>
+        <div><dt>Fecha de registro</dt><dd>{{ formatDateTime(user.registeredAt) }}</dd></div>
+      </dl>
+      <div class="dialog-actions">
+        @if (!isProtectedAdmin(user)) {
+          <button
+            type="button"
+            class="btn"
+            [class.btn-danger-soft]="user.estado === 'ACTIVO'"
+            [class.btn-success-soft]="user.estado !== 'ACTIVO'"
+            [disabled]="busy()"
+            (click)="requestToggleUser(user)"
+          >
+            {{ user.estado === 'ACTIVO' ? 'Suspender cuenta' : 'Reactivar cuenta' }}
+          </button>
+        }
+        <button type="button" class="btn btn-gold" (click)="selectedUser.set(null)">Cerrar</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (confirmation(); as pending) {
+  <div class="admin-modal-backdrop" (click)="confirmation.set(null)">
+    <section class="admin-dialog confirmation-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" (click)="$event.stopPropagation()">
+      <button class="dialog-close" type="button" aria-label="Cancelar" (click)="confirmation.set(null)">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+      <h2 id="confirm-title">
+        @if (pending.type === 'suspendPublication') { Suspender publicación }
+        @else if (pending.type === 'retirePublication') { Retirar publicación }
+        @else { {{ pending.currentStatus === 'ACTIVO' ? 'Suspender usuario' : 'Reactivar usuario' }} }
+      </h2>
+      <p class="confirm-copy">
+        @if (pending.type === 'suspendPublication') {
+          La publicación <strong>{{ pending.label }}</strong> pasará a estado <b>SUSPENDIDO</b> y dejará de mostrarse en el catálogo público hasta que la reactives.
+        } @else if (pending.type === 'retirePublication') {
+          La publicación <strong>{{ pending.label }}</strong> pasará a estado <b>RETIRADA</b>. Podrás reactivarla más adelante si fue un error.
+        } @else if (pending.currentStatus === 'ACTIVO') {
+          La cuenta <strong>{{ pending.label }}</strong> pasará a estado <b>SUSPENDIDO</b> y no podrá iniciar sesión ni operar en la plataforma.
+        } @else {
+          La cuenta <strong>{{ pending.label }}</strong> volverá a estado <b>ACTIVO</b> y podrá operar nuevamente en Campus Circular.
+        }
+      </p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="confirmation.set(null)">Cancelar</button>
+        <button type="button" class="btn btn-gold" [disabled]="busy()" (click)="confirmAction()">{{ busy() ? 'Procesando...' : 'Confirmar acción' }}</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (lightboxImages().length > 0) {
+  <app-image-lightbox [images]="lightboxImages()" [title]="lightboxTitle()" (closed)="closeLightbox()" />
+}

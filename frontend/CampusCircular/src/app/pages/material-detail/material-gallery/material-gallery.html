@@ -1,0 +1,33 @@
+<section class="gallery-panel" aria-label="Galería del material">
+  <div
+    class="main-image"
+    [class.zoomable]="images.length > 0"
+    [style.backgroundColor]="background"
+    (click)="openLightbox()"
+    [attr.role]="images.length > 0 ? 'button' : null"
+    [attr.tabindex]="images.length > 0 ? 0 : null"
+    [attr.aria-label]="images.length > 0 ? 'Ampliar foto del material' : null"
+    (keydown.enter)="openLightbox()"
+    (keydown.space)="$event.preventDefault(); openLightbox()"
+  >
+    @if (images.length > 0) {
+      <img class="uploaded-image" [src]="images[activeView] || images[0]" alt="Foto del material publicado" />
+      <span class="zoom-hint" aria-hidden="true">🔍 Ampliar</span>
+    } @else {
+      <div class="main-image-glow"></div>
+      <app-material-artwork [art]="art" [variant]="activeView" />
+    }
+  </div>
+  @if (views.length > 1 || images.length === 0) {
+    <div class="thumbnail-list" role="group" aria-label="Imágenes del material">
+      @for (view of views; track view) {
+        <button type="button" class="thumbnail" [class.active]="activeView === view" [attr.aria-label]="'Mostrar imagen ' + (view + 1)" [attr.aria-pressed]="activeView === view" (click)="viewSelected.emit(view)">
+          <span class="thumbnail-image" [style.backgroundColor]="background">
+            @if (images[view]) { <img [src]="images[view]" alt="" /> } @else { <app-material-artwork [art]="art" [variant]="view" /> }
+          </span>
+        </button>
+      }
+    </div>
+  }
+  <p class="gallery-caption">{{ images.length > 0 ? 'Fotografías reales subidas por el propietario. Haz clic en la imagen para ampliarla.' : 'Ilustración referencial del material publicado.' }}</p>
+</section>

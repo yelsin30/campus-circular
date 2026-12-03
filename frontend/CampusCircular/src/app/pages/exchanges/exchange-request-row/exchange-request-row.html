@@ -1,0 +1,59 @@
+<article class="request-row" [class.row-selected]="selected" [class.row-rejected]="request.status === 'Rechazado'" (click)="emit('select')">
+  <div class="request-art" [class.zoomable]="(material.images?.length ?? 0) > 0" [style.backgroundColor]="material.background" (click)="material.images?.length ? emit('zoom', $event) : null">
+    @if (material.images?.length) { <img [src]="material.images![0]" [alt]="material.title" title="Clic para ampliar foto" /> }
+    @else { <app-material-artwork [art]="material.art" /> }
+  </div>
+  <div class="request-content">
+    <div class="request-title-line"><h2>{{ material.title }}</h2><span class="status-badge" [class]="statusClass">{{ request.status }}</span></div>
+    <p class="request-meta"><span class="person-icon" aria-hidden="true">●</span> {{ counterpartyPrefix }} {{ counterparty }} <span class="separator">·</span> {{ request.mode }}@if (request.mode === 'Precio solidario' && material.price !== undefined) { · S/ {{ material.price }} }</p>
+    @if (request.offeredMaterial) {
+      <p class="request-date">Material ofrecido: <strong>{{ request.offeredMaterial }}</strong> · {{ request.dateLabel }}</p>
+    } @else {
+      <p class="request-date">{{ request.dateLabel }}</p>
+    }
+    @if (request.message && (request.status === 'En negociación' || agreementDetailsVisible)) { <p class="agreement-note"><strong>Mensaje:</strong> {{ request.message }}</p> }
+
+    @if (request.status === 'Rechazado') {
+      <div class="rejected-banner" role="status">
+        @if (!isOwner) {
+          <strong>Solicitud rechazada:</strong>
+          @if (request.rejectionReason) {
+            <span>Motivo: “{{ request.rejectionReason }}”.</span>
+          } @else {
+            <span>El propietario rechazó tu propuesta. Puedes explorar otros materiales disponibles en el catálogo.</span>
+          }
+        } @else {
+          <strong>Rechazada por ti:</strong>
+          @if (request.rejectionReason) {
+            <span>Motivo indicado: “{{ request.rejectionReason }}”.</span>
+          } @else {
+            <span>Esta solicitud fue rechazada y la publicación permanece disponible.</span>
+          }
+        }
+      </div>
+    } @else if (activeTab === 'received' && request.status === 'Pendiente') {
+      <div class="row-actions">
+        <button type="button" class="small-primary" (click)="emit('accept', $event)">Aceptar</button>
+        <button type="button" class="small-secondary danger" (click)="emit('reject', $event)">Rechazar</button>
+        <button type="button" class="small-secondary" (click)="emit('select', $event)">Chat</button>
+      </div>
+    } @else if (activeTab === 'sent' && request.status === 'Pendiente') {
+      <div class="row-actions">
+        <button type="button" class="small-secondary" (click)="emit('select', $event)">Abrir chat de coordinación</button>
+      </div>
+    } @else if (request.status === 'En negociación') {
+      <div class="row-actions">
+        <button type="button" class="small-primary" (click)="emit('select', $event)">Chat y entrega OTP</button>
+      </div>
+    } @else if (activeTab === 'completed') {
+      <div class="row-actions">
+        <span class="completed-note">✓ Entrega presencial completada</span>
+        @if (alreadyRated) {
+          <span class="rated-note">Ya calificaste</span>
+        } @else {
+          <button type="button" class="small-secondary" (click)="emit('select', $event)">Calificar usuario</button>
+        }
+      </div>
+    }
+  </div>
+</article>
