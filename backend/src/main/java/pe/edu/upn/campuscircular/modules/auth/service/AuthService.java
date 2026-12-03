@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -151,11 +152,15 @@ public class AuthService {
         message.setSubject("Verifica tu cuenta de Campus Circular");
         message.setText("Tu código de verificación es " + token
             + ". Vence en " + TOKEN_TTL_MINUTES + " minutos.");
+        String smtpHost = mailSender instanceof JavaMailSenderImpl senderImpl ? senderImpl.getHost() : "custom";
+        int smtpPort = mailSender instanceof JavaMailSenderImpl senderImpl ? senderImpl.getPort() : -1;
+        log.info("Enviando OTP de verificación a {} desde {} vía SMTP {}:{}",
+            usuario.getCorreoInstitucional(), mailFrom, smtpHost, smtpPort);
         try {
             mailSender.send(message);
         } catch (MailException ex) {
-            log.error("No se pudo enviar el correo de verificación a {}: {}",
-                usuario.getCorreoInstitucional(), ex.getMessage());
+            log.error("No se pudo enviar el correo de verificación a {} vía SMTP {}:{} (from={}): {}",
+                usuario.getCorreoInstitucional(), smtpHost, smtpPort, mailFrom, ex.getMessage());
         }
     }
 

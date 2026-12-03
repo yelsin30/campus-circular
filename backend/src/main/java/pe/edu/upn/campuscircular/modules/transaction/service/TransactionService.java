@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -464,10 +465,15 @@ public class TransactionService {
         transaccionRepository.save(transaccion);
 
         if (mailSender != null && transaccion.getPropietario() != null) {
+            String smtpHost = mailSender instanceof JavaMailSenderImpl senderImpl ? senderImpl.getHost() : "custom";
+            int smtpPort = mailSender instanceof JavaMailSenderImpl senderImpl ? senderImpl.getPort() : -1;
+            String recipient = transaccion.getPropietario().getCorreoInstitucional();
+            log.info("Enviando OTP de entrega (transacción #{}) a {} desde {} vía SMTP {}:{}",
+                transaccion.getIdTransaccion(), recipient, mailFrom, smtpHost, smtpPort);
             try {
                 SimpleMailMessage message = new SimpleMailMessage();
                 message.setFrom(mailFrom);
-                message.setTo(transaccion.getPropietario().getCorreoInstitucional());
+                message.setTo(recipient);
                 message.setSubject("Código OTP de entrega - Campus Circular");
                 message.setText(
                     "Tu código OTP de entrega para la transacción #"
@@ -479,8 +485,8 @@ public class TransactionService {
                         + " minutos.");
                 mailSender.send(message);
             } catch (Exception ex) {
-                log.warn("No se pudo enviar correo con el código OTP para transacción #{}: {}",
-                    transaccion.getIdTransaccion(), ex.getMessage());
+                log.warn("No se pudo enviar correo con el código OTP para transacción #{} a {} vía SMTP {}:{} (from={}): {}",
+                    transaccion.getIdTransaccion(), recipient, smtpHost, smtpPort, mailFrom, ex.getMessage());
             }
         }
 
